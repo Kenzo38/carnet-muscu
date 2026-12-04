@@ -257,6 +257,7 @@ label.btn{cursor:pointer}
 body.resting{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 .wopt.hs{flex-wrap:nowrap;margin:0 -16px 12px;padding:0 16px 2px}
 .list li.sr{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:start;gap:8px}.sr .lbl{padding-top:3px}.sr .schs{justify-content:flex-start}
+#upd{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);z-index:60;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--hero,#17181b);color:#fff;border-radius:14px;padding:10px 10px 10px 16px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:14px;font-weight:600}
 </style>
 </head>
 <body>
@@ -310,6 +311,7 @@ FA:{t:'Full body A',sub:'Force',x:[['squat',4,4,6,'2',180],['pushH',4,4,6,'1-2',
 FB:{t:'Full body B',sub:'Force',x:[['dl',3,4,6,'2',180],['ohp',3,6,10,'1-2',120],['pullup',4,6,10,'1',150],['lunge',3,8,10,'1',120],['tri',3,10,15,'0-1',60],['calf',3,8,12,'0-1',60]]},
 FC:{t:'Full body C',sub:'Volume',x:[['press',3,8,12,'1',120],['pushInc',3,8,10,'1',150],['row1',3,8,12,'1',90],['fly',3,12,15,'0-1',60],['rear',3,12,15,'0-1',60],['legext',3,12,15,'0-1',60],['bi2',2,10,12,'0-1',60]]}}}};
 const RIRS=['0','0-1','1','1-2','2','2-3','3'],RESTS=[45,60,75,90,120,150,180,240,300];
+const APPV='7.1';
 const FREE='FREE';
 const sName=(prog,sid,l)=>sid===FREE?((l&&l.title)||'Séance libre'):(P[prog]?.s[sid]?.t||sid);
 const sSub=(prog,sid)=>sid===FREE?'Hors programme':(P[prog]?.s[sid]?.sub||'');
@@ -675,7 +677,7 @@ function vPlus(){const s=S.set,pr=P[s.prog],adjs=Object.entries(S.adj).filter(([
   <section class="card"><div class="ct"><h3>Sauvegarde</h3><span class="lbl">${S.set.bk?'dernière le '+dfr(S.set.bk):'jamais faite'}</span></div><p class="lbl" style="font-size:14px">Tes données restent dans ce navigateur, sur ce téléphone. Fais une sauvegarde de temps en temps pour ne rien perdre (changement de téléphone, cache vidé). Les photos n’y sont pas incluses.</p>${saveOk?'':'<div class="alert w">Ce navigateur refuse l’enregistrement automatique : sauvegarde avant de fermer la page.</div>'}
   <div class="acts"><button class="btn wide" data-act="download">Enregistrer la sauvegarde (fichier)</button><button class="btn sec wide" data-act="copy">Copier la sauvegarde</button></div><textarea id="bk" readonly hidden aria-label="Sauvegarde"></textarea>
   <details><summary>Restaurer une sauvegarde</summary><label class="f">Fichier<input type="file" id="impf" accept=".json,.txt,application/json,text/plain"></label><label class="f" style="margin-top:10px">Ou colle le texte<textarea id="imptx" placeholder="{&quot;set&quot;: …}"></textarea></label><button class="btn sec wide" data-act="restore" style="margin-top:10px">Restaurer</button></details></section>
-  <button class="btn danger wide" data-act="reset">Tout réinitialiser</button>`}
+  <button class="btn danger wide" data-act="reset">Tout réinitialiser</button><p class="lbl" style="text-align:center;margin:16px 0 4px">Carnet muscu · version ${APPV}</p>`}
 
 /* ---------- onboarding ---------- */
 function vOb(){const s=S.set,st=UI.ob,d=`<div class="obd">${[0,1,2].map(i=>`<i class="${i===st?'on':''}"></i>`).join('')}</div>`;
@@ -709,7 +711,17 @@ function updRest(){const el=$('#rest'),r=S.cur&&S.cur.rest;if(!r){el.hidden=true
     if(!endFired){endFired=true;beep();buzz([200,100,200])}if(left<-6){S.cur.rest=null;save();updRest()}return}
   const nx=$('#rnx');if(nx)nx.textContent=r.nx?'Ensuite : '+r.nx:'';el.classList.remove('end');$('#rlab').textContent='Repos';$('#rt').textContent=clock(Math.ceil(left));$('#rring').style.strokeDashoffset=(125.66*(1-left/r.total)).toFixed(2)}
 setInterval(()=>{if(!S.cur)return;const e=clock((Date.now()-S.cur.t0)/1000);const a=$('#el');if(a)a.textContent=e;const b=$('.elx');if(b)b.textContent=e;updRest()},500);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.cur){wake();checkStale()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(S.cur){wake();checkStale()}checkUpd()}});
+/* mise à jour : vérifie la version en ligne à l'ouverture et au retour dans l'appli */
+let updAt=0;
+function checkUpd(){if(!/github\.io$/.test(location.hostname)||Date.now()-updAt<6e4)return;updAt=Date.now();
+  fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/const APPV='([^']+)'/);if(!m||m[1]===APPV)return;
+    let tried='';try{tried=sessionStorage.getItem('updTried')||''}catch(e){}
+    const busy=S.cur||!$('#sheet').hidden;
+    if(!busy&&tried!==m[1]){try{sessionStorage.setItem('updTried',m[1])}catch(e){}location.reload();return}
+    if($('#upd'))return;const b=document.createElement('div');b.id='upd';b.innerHTML=`<span>Nouvelle version disponible</span><button class="btn sm">${S.cur?'Après la séance':'Mettre à jour'}</button>`;
+    b.querySelector('button').onclick=()=>{if(S.cur){b.remove();return}location.reload()};document.body.appendChild(b)}).catch(()=>{})}
+setTimeout(checkUpd,2500);
 
 /* ---------- événements ---------- */
 const arrOf=(s,k)=>k==='w'?(S.cur.wu[s]||(S.cur.wu[s]=[])):(S.cur.x[s]||(S.cur.x[s]=[]));
